@@ -72,6 +72,8 @@ def probability_history(
     start: str | None = None,
 ) -> go.Figure:
     """12-month recession probability over time, with NBER recessions shaded."""
+    if start is None or pd.Timestamp(start) < probability.index.min():
+        start = probability.index.min()
     if start is not None:
         df = df[df.index >= start]
         probability = probability[probability.index >= start]
@@ -86,15 +88,15 @@ def probability_history(
         _reference_line(fig, level, f"{name}<br>{level:.0%}")
 
     fig.add_trace(go.Scatter(
-        x=probability.index, y=probability, name="Model (all data)",
+        x=probability.index, y=probability, name="Model (trained on all data)",
         mode="lines", line=dict(color=SERIES_1, width=2),
         hovertemplate="%{y:.0%}<extra>Model</extra>",
     ))
     if out_of_sample is not None and len(out_of_sample):
         fig.add_trace(go.Scatter(
-            x=out_of_sample.index, y=out_of_sample, name="Out-of-sample (trained before 2000)",
+            x=out_of_sample.index, y=out_of_sample, name="Walk-forward (retrained each year, no future data)",
             mode="lines", line=dict(color=SERIES_2, width=2),
-            hovertemplate="%{y:.0%}<extra>Out-of-sample</extra>",
+            hovertemplate="%{y:.0%}<extra>Walk-forward</extra>",
         ))
     # Legend entry for the shaded bands
     fig.add_trace(go.Scatter(
@@ -109,50 +111,55 @@ def probability_history(
 
 
 def contributions_bar(contrib: pd.Series, labels: dict[str, str]) -> go.Figure:
-    """Horizontal bars: how much each variable pushes the probability up or down."""
-    contrib = contrib.sort_values()
-    colors = [RAISES if v > 0 else LOWERS for v in contrib]
-    names = [labels[k] for k in contrib.index]
-    text = [f"{'+' if v > 0 else ''}{v:.2f}" for v in contrib]
+    """Horizontal bars: how many probability points each variable adds or removes."""
+    pp = (contrib * 100).sort_values()
+    colors = [RAISES if v > 0 else LOWERS for v in pp]
+    names = [labels[k] for k in pp.index]
+    text = [f"{v:+.1f} pp" for v in pp]
 
     fig = go.Figure(go.Bar(
-        x=contrib.values, y=names, orientation="h",
-        marker=dict(color=colors, cornerradius=4), width=0.5,
+        x=pp.values, y=names, orientation="h",
+        marker=dict(color=colors, cornerradius=4), width=0.55,
         text=text, textposition="outside", textfont=dict(color=TEXT),
-        hovertemplate="%{y}<br>Push on log-odds: %{x:+.2f}<extra></extra>",
+        hovertemplate="%{y}<br>%{x:+.1f} probability points vs its typical level<extra></extra>",
         cliponaxis=False,
     ))
-    _base_layout(fig, height=200, showlegend=False, margin=dict(l=16, r=48, t=8, b=36))
-    limit = max(1.0, contrib.abs().max() * 1.4)
+    _base_layout(fig, height=250, showlegend=False, margin=dict(l=16, r=56, t=8, b=36))
+    limit = max(3.0, pp.abs().max() * 1.45)
     fig.update_xaxes(range=[-limit, limit], zeroline=True, zerolinecolor=TEXT_SECONDARY,
-                     zerolinewidth=1, showgrid=True, gridcolor=GRID,
+                     zerolinewidth=1, showgrid=True, gridcolor=GRID, ticksuffix=" pp",
                      title=dict(text="← lowers risk     raises risk →", font=dict(size=12)))
     fig.update_yaxes(showgrid=False, automargin=True)
     return fig
 
 
+def _spec(label, fmt=".2f", reference=None, reference_text=None, model_input=False):
+    return {"label": label, "format": fmt, "reference": reference,
+            "reference_text": reference_text, "model_input": model_input}
+
+
+# Indicator explorer: the six model inputs first, then context indicators
 INDICATORS = {
-    "spread": {
-        "label": "Yield curve: 10-year minus 3-month (pp)",
-        "reference": 0.0, "reference_text": "Inverted<br>below 0", "format": ".2f",
-    },
-    "UNRATE": {
-        "label": "Unemployment rate (%)",
-        "reference": None, "reference_text": None, "format": ".1f",
-    },
-    "SAHMREALTIME": {
-        "label": "Sahm rule indicator (pp)",
-        "reference": 0.5, "reference_text": "Signal<br>at 0.5", "format": ".2f",
-    },
-    "unrate_chg_12m": {
-        "label": "Change in unemployment over 12 months (pp)",
-        "reference": 0.0, "reference_text": None, "format": ".2f",
-    },
+    "spread": _spec("Yield curve: 10-year minus 3-month (pp)", reference=0.0,
+                    reference_text="Inverted<br>below 0", model_input=True),
+    "credit_spread": _spec("Credit spread: Baa corporate minus 10-year (pp)", model_input=True),
+    "nfci": _spec("Financial conditions (NFCI, above 0 = tighter)", reference=0.0,
+                  reference_text="Average", model_input=True),
+    "claims_yoy": _spec("Initial jobless claims, year on year (%)", fmt=".1f", reference=0.0,
+                        model_input=True),
+    "hours_chg_12m": _spec("Manufacturing weekly hours, change over 12 months", reference=0.0,
+                           model_input=True),
+    "permit_yoy": _spec("Building permits, year on year (%)", fmt=".1f", reference=0.0, model_input=True),
+    "UNRATE": _spec("Unemployment rate (%)", fmt=".1f"),
+    "SAHMREALTIME": _spec("Sahm rule indicator (pp)", reference=0.5, reference_text="Signal<br>at 0.5"),
+    "payems_6m": _spec("Payroll growth, 6 months annualized (%)", fmt=".1f", reference=0.0),
+    "FEDFUNDS": _spec("Federal funds rate (%)"),
 }
 
 
 def indicator_history(df: pd.DataFrame, column: str, start: str | None = None) -> go.Figure:
     spec = INDICATORS[column]
+    df = df[df[column].notna()]
     if start is not None:
         df = df[df.index >= start]
 

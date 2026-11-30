@@ -23,18 +23,14 @@ if os.environ.get("REFRESH_DATA", "1") == "1":
 df = model.load_dataset()
 clf = model.train(df)
 probability = model.predict(clf, df)
-validation = model.validate(df)
+validation = model.validate(df)  # walk-forward run saved by `python -m src.model`
+track_record = model.episodes(validation.probabilities, df["USREC"])
 
-latest = df.iloc[-1]
-latest_date = df.index[-1]
+latest = df.loc[probability.index[-1]]
+latest_date = probability.index[-1]
 latest_p = float(probability.iloc[-1])
 latest_status = model.traffic_light(latest_p)
 latest_contrib = model.contributions(clf, latest)
-
-SHORT_LABELS = {
-    "spread_min_12m": "Yield curve (12m low)",
-    "unrate_chg_12m": "Unemployment change",
-}
 
 PERIODS = {"10y": 10, "25y": 25, "all": None}
 
@@ -44,6 +40,32 @@ def period_start(key: str) -> str | None:
     if years is None:
         return None
     return str((latest_date - pd.DateOffset(years=years)).date())
+
+
+def probability_ago(months: int) -> float:
+    return float(probability.iloc[-1 - months])
+
+
+# Simulator sliders: (feature, label, min, max, step, marks)
+SLIDERS = [
+    ("spread_min_12m", "Yield curve: lowest 10y – 3m spread, past 12 months (pp)", -3, 4, 0.1,
+     {i: f"{i:+d}" if i else "0" for i in range(-3, 5)}),
+    ("credit_chg_6m", "Credit spread, change over 6 months (pp)", -1, 2, 0.05,
+     {i: f"{i:+d}" if i else "0" for i in range(-1, 3)}),
+    ("nfci", "Financial conditions, NFCI (above 0 = tighter)", -1, 3, 0.05,
+     {i: f"{i:+d}" if i else "0" for i in range(-1, 4)}),
+    ("claims_yoy", "Initial jobless claims, year on year (%)", -40, 80, 1,
+     {i: f"{i:+d}" if i else "0" for i in range(-40, 81, 20)}),
+    ("hours_chg_12m", "Manufacturing weekly hours, change over 12 months", -2, 1.5, 0.1,
+     {i: f"{i:+d}" if i else "0" for i in range(-2, 2)}),
+    ("permit_yoy", "Building permits, year on year (%)", -50, 40, 1,
+     {i: f"{i:+d}" if i else "0" for i in range(-50, 41, 25)}),
+]
+
+
+def slider_value(feature: str, lo: float, hi: float, step: float) -> float:
+    value = min(max(float(latest[feature]), lo), hi)
+    return round(round(value / step) * step, 2)
 
 
 # ---------------------------------------------------------------------------
@@ -88,14 +110,31 @@ def card(title: str, children, subtitle: str | None = None, extra_class: str = "
                         className=f"card {extra_class}".strip())
 
 
+def track_record_table() -> html.Table:
+    rows = []
+    for _, r in track_record.iterrows():
+        first = r["first_red"]
+        result = f"Red from {first:%b %Y}" if pd.notna(first) else "No red warning"
+        rows.append(html.Tr([
+            html.Td(f"{r['recession']:%Y} recession"),
+            html.Td(f"{r['peak']:.0%}", className="num"),
+            html.Td(result, className="ok" if pd.notna(first) else "warn"),
+        ]))
+    fa = validation.probabilities["2022":"2024"]
+    rows.append(html.Tr([
+        html.Td("2022–2024 (no recession)"),
+        html.Td(f"{fa.max():.0%}", className="num"),
+        html.Td(f"False alarm: {(fa >= model.RED_FROM).sum()} months red", className="warn"),
+    ]))
+    return html.Table([
+        html.Thead(html.Tr([html.Th("Episode"), html.Th("Peak", className="num"), html.Th("Result")])),
+        html.Tbody(rows),
+    ], className="table")
+
+
 GRAPH_CONFIG = {"displaylogo": False, "modeBarButtonsToRemove": ["lasso2d", "select2d"]}
 
-def probability_ago(months: int) -> float:
-    return float(probability.iloc[-1 - months])
-
-
 sahm_note = "Signal at 0.5" if latest["SAHMREALTIME"] < 0.5 else "Above 0.5: recession signal"
-spread_note = "Inverted" if latest["spread"] < 0 else "Not inverted"
 
 # ---------------------------------------------------------------------------
 # Layout
@@ -111,8 +150,9 @@ app.layout = html.Main([
     html.Header([
         html.Div([
             html.H1("Recession Traffic Light"),
-            html.P("How likely is a US recession in the next 12 months? "
-                   "A logistic regression on public Federal Reserve (FRED) data."),
+            html.P("How likely is a US recession in the next 12 months? A model on six indicators "
+                   "from public Federal Reserve (FRED) data: the yield curve, credit, financial "
+                   "conditions, jobless claims, factory hours and housing."),
         ]),
         html.Div(f"Data to {latest_date:%B %Y}", className="as-of"),
     ], className="page-header"),
@@ -131,79 +171,97 @@ app.layout = html.Main([
                           f"{probability.iloc[-24:].idxmax():%b %Y}"),
             ], className="tiles tiles-3"),
             html.P(f"Green below {model.GREEN_BELOW:.0%}, amber from {model.GREEN_BELOW:.0%}, "
-                   f"red from {model.RED_FROM:.0%}.", className="footnote"),
+                   f"red from {model.RED_FROM:.0%}. The long-run average is about 16%.",
+                   className="footnote"),
         ], extra_class="span-5"),
         card("What drives it", [
-            dcc.Graph(figure=graphics.contributions_bar(latest_contrib, SHORT_LABELS),
+            dcc.Graph(figure=graphics.contributions_bar(latest_contrib, model.SHORT_LABELS),
                       config={**GRAPH_CONFIG, "displayModeBar": False}),
             html.Div([
-                stat_tile("10y – 3m spread", f"{latest['spread']:+.2f} pp", spread_note),
-                stat_tile("Lowest spread, 12m", f"{latest['spread_min_12m']:+.2f} pp", "Model input"),
                 stat_tile("Unemployment", f"{latest['UNRATE']:.1f}%",
-                          f"{latest['unrate_chg_12m']:+.2f} pp vs a year ago"),
+                          f"{latest['unrate_chg_12m']:+.1f} pp vs a year ago"),
                 stat_tile("Sahm rule", f"{latest['SAHMREALTIME']:.2f}", sahm_note),
+                stat_tile("Payroll growth", f"{latest['payems_6m']:+.1f}%", "6 months, annualized"),
+                stat_tile("Fed funds rate", f"{latest['FEDFUNDS']:.2f}%", "Context, not a model input"),
             ], className="tiles"),
-        ], subtitle="Each variable's push on the model, relative to its historical average",
+        ], subtitle="Probability points each indicator adds or removes, compared with its typical level",
             extra_class="span-7"),
     ], className="grid"),
 
     # Row 2: history
-    card("Recession probability since 1960", [
+    card("Recession probability since 1971", [
         html.Div([
             dcc.RadioItems(
                 id="period", value="all", inline=True, className="segmented",
                 options=[{"label": "10 years", "value": "10y"},
                          {"label": "25 years", "value": "25y"},
-                         {"label": "Since 1960", "value": "all"}],
+                         {"label": "Since 1971", "value": "all"}],
             ),
             dcc.Checklist(
-                id="show-oos", value=[], inline=True, className="check",
-                options=[{"label": " Show out-of-sample validation", "value": "oos"}],
+                id="show-oos", value=["oos"], inline=True, className="check",
+                options=[{"label": " Show walk-forward validation", "value": "oos"}],
             ),
         ], className="controls"),
         dcc.Graph(id="history", config=GRAPH_CONFIG),
-        html.P([
-            f"Validation: trained only on 1960–1999 and tested on {model.TEST_START[:4]} onwards, "
-            f"the model ranks months ahead of a recession correctly {validation.auc:.0%} of the time "
-            f"(ROC AUC {validation.auc:.2f}). It warned before 2001, 2008 and 2020, "
-            "but gave a false alarm in 2022–2024, when the yield curve inverted and no recession followed.",
-        ], className="footnote"),
-    ], subtitle="Grey bands are official NBER recessions"),
+        html.P("The orange line is what the model would have said at the time: it is retrained every "
+               f"January from {model.TEST_START_YEAR} using only data available then. "
+               "The blue line uses all data and is shown for reference.", className="footnote"),
+    ], subtitle="Grey bands are official NBER recessions. Starts in 1971, when the financial "
+                "conditions index begins."),
 
-    # Row 3: indicators + simulator
+    # Row 3: indicators + model card
     html.Div([
         card("Explore the indicators", [
             html.Div([
                 dcc.Dropdown(
                     id="indicator", value="spread", clearable=False, className="dropdown",
-                    options=[{"label": v["label"], "value": k} for k, v in graphics.INDICATORS.items()],
+                    options=[{"label": ("● " if v["model_input"] else "○ ") + v["label"], "value": k}
+                             for k, v in graphics.INDICATORS.items()],
                 ),
             ], className="controls"),
             dcc.Graph(id="indicator-graph", config=GRAPH_CONFIG),
-        ], subtitle="Uses the same period as the chart above", extra_class="span-7"),
+            html.P("● model input   ○ context indicator. Uses the same period as the chart above.",
+                   className="footnote"),
+        ], extra_class="span-7"),
 
-        card("What if…?", [
-            html.Label("Lowest 10y – 3m spread over the past 12 months (pp)", className="slider-label"),
-            dcc.Slider(id="sim-spread", min=-3, max=4, step=0.1,
-                       value=round(float(latest["spread_min_12m"]), 1),
-                       marks={i: f"{i:+d}" if i else "0" for i in range(-3, 5)},
-                       tooltip={"placement": "bottom", "always_visible": False}),
-            html.Label("Change in unemployment over 12 months (pp)", className="slider-label"),
-            dcc.Slider(id="sim-unrate", min=-2, max=4, step=0.1,
-                       value=round(float(latest["unrate_chg_12m"]), 1),
-                       marks={i: f"{i:+d}" if i else "0" for i in range(-2, 5)},
-                       tooltip={"placement": "bottom", "always_visible": False}),
-            html.Div(id="sim-result", className="hero hero-small"),
-        ], subtitle="Move the inputs to see how the signal would change. Starts at today's values.",
-            extra_class="span-5"),
+        card("How good is the model?", [
+            html.Div([
+                stat_tile("ROC AUC", f"{validation.auc:.2f}", "1 = perfect, 0.5 = coin flip"),
+                stat_tile("Brier score", f"{validation.brier:.3f}",
+                          f"vs {validation.brier_baseline:.3f} guessing the average"),
+            ], className="tiles tiles-2"),
+            html.H3("Walk-forward track record since 1985"),
+            track_record_table(),
+            html.P("Peak: highest probability in the 18 months before the recession started. "
+                   "In 2022–2024 the yield curve, housing and factory hours all pointed to a recession "
+                   "that did not come; most published models made the same call.",
+                   className="footnote"),
+        ], subtitle="Validated as if run in real time, without looking ahead", extra_class="span-5"),
     ], className="grid"),
+
+    # Row 4: simulator
+    card("What if…?", [
+        html.Div([
+            html.Div([
+                html.Div([
+                    html.Label(label, className="slider-label"),
+                    dcc.Slider(id=f"sim-{feature}", min=lo, max=hi, step=step,
+                               value=slider_value(feature, lo, hi, step), marks=marks,
+                               tooltip={"placement": "bottom", "always_visible": False}),
+                ]) for feature, label, lo, hi, step, marks in SLIDERS
+            ], className="sliders"),
+            html.Div(id="sim-result", className="hero hero-small sim-result"),
+        ], className="sim-grid"),
+    ], subtitle="Move the six model inputs to see how the signal would change. Starts at today's values."),
 
     html.Footer([
         html.P([
             "Data: ", html.A("FRED, Federal Reserve Bank of St. Louis", href="https://fred.stlouisfed.org",
                              target="_blank"),
-            " (GS10, TB3MS, UNRATE, SAHMREALTIME, USREC). Refreshed when the app starts. "
-            "Model: logistic regression, scikit-learn. Not investment advice.",
+            " (GS10, TB3MS, BAA, NFCI, ICSA, AWHMAN, PERMIT, UNRATE, SAHMREALTIME, PAYEMS, FEDFUNDS, USREC). "
+            "Refreshed when the app starts. Model: average of a regularized logistic regression and a "
+            "random forest (scikit-learn). Uses today's revised data, not the data as first published. "
+            "Not investment advice.",
         ]),
         html.P("Hugo Raggini Paternain · DAVD 2026–2027 · ICAI"),
     ], className="page-footer"),
@@ -224,13 +282,13 @@ def update_indicator(column, period):
     return graphics.indicator_history(df, column, start=period_start(period))
 
 
-@app.callback(Output("sim-result", "children"), Input("sim-spread", "value"), Input("sim-unrate", "value"))
-def update_simulation(spread_min, unrate_chg):
-    row = pd.DataFrame({"spread_min_12m": [spread_min], "unrate_chg_12m": [unrate_chg]})
-    p = float(model.predict(clf, row).iloc[0])
+@app.callback(Output("sim-result", "children"), [Input(f"sim-{s[0]}", "value") for s in SLIDERS])
+def update_simulation(*values):
+    row = pd.DataFrame({s[0]: [v] for s, v in zip(SLIDERS, values)})
+    p = float(clf.predict_proba(row)[0])
     status = model.traffic_light(p)
     delta = p - latest_p
-    change = "same as today" if abs(delta) < 0.005 else f"{delta:+.0%} vs today"
+    change = "same as today" if abs(delta) < 0.005 else f"{delta * 100:+.0f} pp vs today"
     return [
         traffic_light(status, size="small"),
         html.Div([

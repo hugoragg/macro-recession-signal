@@ -172,6 +172,7 @@ main {
 .segmented label:last-child { border-right: none; }
 .segmented input { display: none; }
 .segmented label:has(input:checked) { background: var(--text); color: #fff; }
+.check input { accent-color: var(--accent); }
 .check label { font-size: 13px; color: var(--text-2); cursor: pointer; }
 .dropdown { min-width: 320px; font-size: 14px; }
 
@@ -203,4 +204,36 @@ main {
   .hero { gap: 18px; }
   .hero-number { font-size: 48px; }
   .dropdown { min-width: 0; width: 100%; }
+}
+
+/* Model card */
+.tiles-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 16px; }
+.card h3 { font-size: 14px; font-weight: 600; margin: 4px 0 8px; }
+.table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.table th {
+  text-align: left; font-weight: 600; color: var(--text-2);
+  border-bottom: 1px solid var(--border); padding: 6px 8px 6px 0;
+}
+.table td { border-bottom: 1px solid var(--border); padding: 7px 8px 7px 0; }
+.table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.table .ok { color: #2e7d32; font-weight: 600; }
+.table .warn { color: #a15c00; font-weight: 600; }
+
+/* Simulator */
+.sim-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 24px;
+  align-items: center;
+}
+.sliders {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 28px;
+}
+.sim-result { margin-top: 0; justify-content: center; }
+@media (max-width: 900px) {
+  .sim-grid { grid-template-columns: minmax(0, 1fr); }
+  .sliders { grid-template-columns: minmax(0, 1fr); }
+  .sim-result { justify-content: flex-start; }
 }
