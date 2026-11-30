@@ -69,6 +69,9 @@ def build_dataset(data: dict[str, pd.Series]) -> pd.DataFrame:
 
     # Features
     df["spread"] = df["GS10"] - df["TB3MS"]
+    # Lowest spread over the past year: the curve usually inverts 6-18 months
+    # before a recession and often re-steepens just before it starts.
+    df["spread_min_12m"] = df["spread"].rolling(12).min()
     df["unrate_chg_12m"] = df["UNRATE"] - df["UNRATE"].shift(12)
 
     # Target: 1 if a recession month occurs in any of the next 12 months.
@@ -79,7 +82,7 @@ def build_dataset(data: dict[str, pd.Series]) -> pd.DataFrame:
     df[TARGET] = future.max(axis=1, skipna=False)
 
     # Keep the period where all features exist (SAHMREALTIME starts in Dec 1959)
-    features = ["spread", "UNRATE", "unrate_chg_12m", "SAHMREALTIME"]
+    features = ["spread", "spread_min_12m", "UNRATE", "unrate_chg_12m", "SAHMREALTIME"]
     df = df.dropna(subset=features)
     return df
 
