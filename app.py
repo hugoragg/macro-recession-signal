@@ -287,8 +287,12 @@ def update_indicator(column, period):
 
 @app.callback(Output("sim-result", "children"), [Input(f"sim-{s[0]}", "value") for s in SLIDERS])
 def update_simulation(*values):
-    row = pd.DataFrame({s[0]: [v] for s, v in zip(SLIDERS, values)})
-    p = float(clf.predict_proba(row)[0])
+    defaults = [slider_value(f, lo, hi, step) for f, _, lo, hi, step, _ in SLIDERS]
+    if list(values) == defaults:
+        p = latest_p  # sliders untouched: show today's exact value, not the rounded inputs
+    else:
+        row = pd.DataFrame({s[0]: [v] for s, v in zip(SLIDERS, values)})
+        p = float(clf.predict_proba(row)[0])
     status = model.traffic_light(p)
     delta = p - latest_p
     change = "same as today" if abs(delta) < 0.005 else f"{delta * 100:+.0f} pp vs today"
