@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: recession-traffic-light
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:server --workers 1 --timeout 120 --bind 0.0.0.0:$PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: REFRESH_DATA
+        value: "1"
