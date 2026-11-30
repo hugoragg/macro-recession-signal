@@ -27,9 +27,9 @@ from src.etl import HORIZON_MONTHS, MODEL_FEATURES, PROCESSED_PATH, ROOT, TARGET
 # - Initial claims: the fastest labor-market data, weekly
 # - Manufacturing hours: firms cut hours before they cut jobs
 # - Building permits: housing turns early in the cycle
-# Tested and left out: unemployment change, Sahm rule, payrolls, Fed funds changes,
-# industrial production, oil prices, income (no gain out of sample, or
-# collinear with the six above).
+# Tested and left out (no gain out of sample, or collinear with the six above):
+# unemployment change, Sahm rule, payrolls, Fed funds changes, industrial
+# production, oil prices, real income and interaction terms.
 FEATURES = {
     "spread_min_12m": "Yield curve (lowest 10y-3m spread, 12m)",
     "credit_chg_6m": "Credit spread, 6-month change",

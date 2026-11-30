@@ -13,9 +13,9 @@ The goal is to make this kind of information, which today is mostly found in pai
 ## What the app shows
 
 - **Today's signal:** the current 12-month recession probability and its traffic light (green below 20%, amber from 20%, red from 35%), with the value 3 and 12 months ago.
-- **What drives it:** how many probability points each indicator adds or removes, plus context indicators (unemployment, Sahm rule, payrolls, Fed funds rate).
+- **What drives it:** how many probability points each indicator adds or removes, and the current value of each of the six inputs.
 - **History since 1971:** the probability over time with official NBER recessions shaded, a period selector and the walk-forward validation line.
-- **Indicator explorer:** ten series, the six model inputs and four context indicators.
+- **Indicator explorer:** the history of the six model inputs.
 - **How good is the model?** walk-forward metrics and the track record before each recession since 1985.
 - **What if…?** simulator: move the six model inputs and see how the signal would change.
 
@@ -31,7 +31,6 @@ Source: FRED (https://fred.stlouisfed.org), downloaded automatically when the ap
 | ICSA | Initial jobless claims, weekly | Labor market (model) |
 | AWHMAN | Average weekly hours, manufacturing | Labor market (model) |
 | PERMIT | Housing permits | Housing (model) |
-| UNRATE, SAHMREALTIME, PAYEMS, FEDFUNDS | Unemployment, Sahm rule, payrolls, Fed funds rate | Context in the dashboard |
 | USREC | Official NBER recession indicator | Target variable |
 
 Monthly data from 1960 to the latest release; the model starts in 1971, when NFCI begins. Gaps of up to two months (October 2025, not published during the US government shutdown) are interpolated.

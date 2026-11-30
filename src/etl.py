@@ -23,11 +23,7 @@ SERIES = {
     # Credit and financial conditions
     "BAA": "Moody's Baa corporate bond yield (%)",
     "NFCI": "Chicago Fed National Financial Conditions Index (weekly)",
-    "FEDFUNDS": "Effective federal funds rate (%)",
     # Labor market
-    "UNRATE": "Unemployment rate (%)",
-    "SAHMREALTIME": "Sahm rule recession indicator (pp)",
-    "PAYEMS": "Nonfarm payrolls (thousands)",
     "ICSA": "Initial jobless claims (weekly)",
     "AWHMAN": "Average weekly hours, manufacturing",
     # Housing
@@ -111,8 +107,6 @@ def build_dataset(data: dict[str, pd.Series]) -> pd.DataFrame:
     # Labor market
     df["claims_yoy"] = _yoy(df["ICSA"], smooth=3)
     df["hours_chg_12m"] = df["AWHMAN"] - df["AWHMAN"].shift(12)
-    df["payems_6m"] = 100 * ((df["PAYEMS"] / df["PAYEMS"].shift(6)) ** 2 - 1)  # annualized
-    df["unrate_chg_12m"] = df["UNRATE"] - df["UNRATE"].shift(12)
 
     # Housing
     df["permit_yoy"] = _yoy(df["PERMIT"], smooth=3)
@@ -124,7 +118,7 @@ def build_dataset(data: dict[str, pd.Series]) -> pd.DataFrame:
     )
     df[TARGET] = future.max(axis=1, skipna=False)
 
-    # From 1960 (Sahm rule starts Dec 1959) to the last month with every model input
+    # From 1960 (indicator history) to the last month with every model input
     df = df[df.index >= "1960-01-01"]
     last_complete = df.dropna(subset=MODEL_FEATURES).index.max()
     return df[df.index <= last_complete]

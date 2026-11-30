@@ -133,27 +133,20 @@ def contributions_bar(contrib: pd.Series, labels: dict[str, str]) -> go.Figure:
     return fig
 
 
-def _spec(label, fmt=".2f", reference=None, reference_text=None, model_input=False):
-    return {"label": label, "format": fmt, "reference": reference,
-            "reference_text": reference_text, "model_input": model_input}
+def _spec(label, fmt=".2f", reference=None, reference_text=None):
+    return {"label": label, "format": fmt, "reference": reference, "reference_text": reference_text}
 
 
-# Indicator explorer: the six model inputs first, then context indicators
+# Indicator explorer: the six model inputs (the yield curve and credit spread
+# are shown as levels; the model uses their 12-month low and 6-month change)
 INDICATORS = {
     "spread": _spec("Yield curve: 10-year minus 3-month (pp)", reference=0.0,
-                    reference_text="Inverted<br>below 0", model_input=True),
-    "credit_spread": _spec("Credit spread: Baa corporate minus 10-year (pp)", model_input=True),
-    "nfci": _spec("Financial conditions (NFCI, above 0 = tighter)", reference=0.0,
-                  reference_text="Average", model_input=True),
-    "claims_yoy": _spec("Initial jobless claims, year on year (%)", fmt=".1f", reference=0.0,
-                        model_input=True),
-    "hours_chg_12m": _spec("Manufacturing weekly hours, change over 12 months", reference=0.0,
-                           model_input=True),
-    "permit_yoy": _spec("Building permits, year on year (%)", fmt=".1f", reference=0.0, model_input=True),
-    "UNRATE": _spec("Unemployment rate (%)", fmt=".1f"),
-    "SAHMREALTIME": _spec("Sahm rule indicator (pp)", reference=0.5, reference_text="Signal<br>at 0.5"),
-    "payems_6m": _spec("Payroll growth, 6 months annualized (%)", fmt=".1f", reference=0.0),
-    "FEDFUNDS": _spec("Federal funds rate (%)"),
+                    reference_text="Inverted<br>below 0"),
+    "credit_spread": _spec("Credit spread: Baa corporate minus 10-year (pp)"),
+    "nfci": _spec("Financial conditions (NFCI, above 0 = tighter)", reference=0.0, reference_text="Average"),
+    "claims_yoy": _spec("Initial jobless claims, year on year (%)", fmt=".1f", reference=0.0),
+    "hours_chg_12m": _spec("Manufacturing weekly hours, change over 12 months", reference=0.0),
+    "permit_yoy": _spec("Building permits, year on year (%)", fmt=".1f", reference=0.0),
 }
 
 

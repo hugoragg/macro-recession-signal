@@ -134,7 +134,6 @@ def track_record_table() -> html.Table:
 
 GRAPH_CONFIG = {"displaylogo": False, "modeBarButtonsToRemove": ["lasso2d", "select2d"]}
 
-sahm_note = "Signal at 0.5" if latest["SAHMREALTIME"] < 0.5 else "Above 0.5: recession signal"
 
 # ---------------------------------------------------------------------------
 # Layout
@@ -178,12 +177,17 @@ app.layout = html.Main([
             dcc.Graph(figure=graphics.contributions_bar(latest_contrib, model.SHORT_LABELS),
                       config={**GRAPH_CONFIG, "displayModeBar": False}),
             html.Div([
-                stat_tile("Unemployment", f"{latest['UNRATE']:.1f}%",
-                          f"{latest['unrate_chg_12m']:+.1f} pp vs a year ago"),
-                stat_tile("Sahm rule", f"{latest['SAHMREALTIME']:.2f}", sahm_note),
-                stat_tile("Payroll growth", f"{latest['payems_6m']:+.1f}%", "6 months, annualized"),
-                stat_tile("Fed funds rate", f"{latest['FEDFUNDS']:.2f}%", "Context, not a model input"),
-            ], className="tiles"),
+                stat_tile("Yield curve", f"{latest['spread']:+.2f} pp",
+                          f"12-month low {latest['spread_min_12m']:+.2f} pp"),
+                stat_tile("Credit spread", f"{latest['credit_spread']:.2f} pp",
+                          f"{latest['credit_chg_6m']:+.2f} pp in 6 months"),
+                stat_tile("Financial conditions", f"{latest['nfci']:+.2f}",
+                          "Looser than average" if latest["nfci"] < 0 else "Tighter than average"),
+                stat_tile("Jobless claims", f"{latest['claims_yoy']:+.1f}%", "vs a year ago"),
+                stat_tile("Factory hours", f"{latest['AWHMAN']:.1f} h",
+                          f"{latest['hours_chg_12m']:+.1f} h vs a year ago"),
+                stat_tile("Building permits", f"{latest['permit_yoy']:+.1f}%", "vs a year ago"),
+            ], className="tiles tiles-3"),
         ], subtitle="Probability points each indicator adds or removes, compared with its typical level",
             extra_class="span-7"),
     ], className="grid"),
@@ -215,13 +219,12 @@ app.layout = html.Main([
             html.Div([
                 dcc.Dropdown(
                     id="indicator", value="spread", clearable=False, className="dropdown",
-                    options=[{"label": ("● " if v["model_input"] else "○ ") + v["label"], "value": k}
-                             for k, v in graphics.INDICATORS.items()],
+                    options=[{"label": v["label"], "value": k} for k, v in graphics.INDICATORS.items()],
                 ),
             ], className="controls"),
             dcc.Graph(id="indicator-graph", config=GRAPH_CONFIG),
-            html.P("● model input   ○ context indicator. Uses the same period as the chart above.",
-                   className="footnote"),
+            html.P("The six model inputs. The model uses the yield curve's 12-month low and the credit "
+                   "spread's 6-month change. Uses the same period as the chart above.", className="footnote"),
         ], extra_class="span-7"),
 
         card("How good is the model?", [
@@ -258,7 +261,7 @@ app.layout = html.Main([
         html.P([
             "Data: ", html.A("FRED, Federal Reserve Bank of St. Louis", href="https://fred.stlouisfed.org",
                              target="_blank"),
-            " (GS10, TB3MS, BAA, NFCI, ICSA, AWHMAN, PERMIT, UNRATE, SAHMREALTIME, PAYEMS, FEDFUNDS, USREC). "
+            " (GS10, TB3MS, BAA, NFCI, ICSA, AWHMAN, PERMIT, USREC). "
             "Refreshed when the app starts. Model: average of a regularized logistic regression and a "
             "random forest (scikit-learn). Uses today's revised data, not the data as first published. "
             "Not investment advice.",
