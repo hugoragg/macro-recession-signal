@@ -44,7 +44,7 @@ Target: whether a recession month occurs in any of the next 12 months.
 | Lowest 10y – 3m spread over the past 12 months | The yield curve usually inverts 6–18 months before a recession (Estrella and Mishkin; New York Fed model) |
 | Baa credit spread, 6-month change | Widening corporate spreads signal credit stress (Gilchrist and Zakrajšek) |
 | NFCI | Broad stress in funding, credit and equity markets |
-| Initial jobless claims, year on year (3-month average) | The fastest labor market data |
+| Initial jobless claims, year on year (3-month average, capped at -30% and +60%) | The fastest labor market data |
 | Manufacturing weekly hours, 12-month change | Firms cut hours before they cut jobs |
 | Building permits, year on year (3-month average) | Housing turns early in the cycle |
 
@@ -55,7 +55,7 @@ The model is the average of a regularized logistic regression (smooth and easy t
 | | First version (2 inputs, logistic) | Current model |
 |---|---|---|
 | ROC AUC | 0.81 | **0.90** |
-| Brier score (constant guess: 0.137) | 0.149 | **0.104** |
+| Brier score (constant guess: 0.137) | 0.149 | **0.103** |
 | Recessions since 1985 flagged red in advance | | **4 of 4** (1990, 2001, 2008, 2020) |
 | 2022–2024 average probability (no recession) | 82% | **52%** |
 

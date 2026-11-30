@@ -105,7 +105,9 @@ def build_dataset(data: dict[str, pd.Series]) -> pd.DataFrame:
     df["nfci"] = df["NFCI"]
 
     # Labor market
-    df["claims_yoy"] = _yoy(df["ICSA"], smooth=3)
+    # Capped near its 5th and 95th percentiles: the April 2020 jump (over +1,000%)
+    # would otherwise dominate the variable and flip its sign in the logistic regression
+    df["claims_yoy"] = _yoy(df["ICSA"], smooth=3).clip(-30, 60)
     df["hours_chg_12m"] = df["AWHMAN"] - df["AWHMAN"].shift(12)
 
     # Housing
